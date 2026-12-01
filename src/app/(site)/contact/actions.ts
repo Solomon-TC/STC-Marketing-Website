@@ -2,36 +2,42 @@
 
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+export type ContactPayload = {
+  interest: string;
+  message: string;
+  name: string;
+  business: string;
+  email: string;
+  phone: string;
+  /** Honeypot. Real visitors never see or fill this field. */
+  company: string;
+};
 
-export type FormState =
-  | { status: "idle" }
-  | { status: "success" }
-  | { status: "error"; message: string };
+/** `invalid` means the visitor should fix their input; otherwise sending failed on our side. */
+export type ContactResult = { ok: true } | { ok: false; invalid: boolean; message: string };
 
-export async function submitContact(
-  _prev: FormState,
-  formData: FormData
-): Promise<FormState> {
-  const name = formData.get("name") as string;
-  const business = formData.get("business") as string;
-  const email = formData.get("email") as string;
-  const phone = formData.get("phone") as string;
-  const interest = formData.get("interest") as string;
-  const message = formData.get("message") as string;
+const clip = (v: unknown, max = 300) => String(v ?? "").trim().slice(0, max);
 
-  if (!name || !email || !message) {
-    return { status: "error", message: "Please fill in all required fields." };
+export async function submitContact(form: ContactPayload): Promise<ContactResult> {
+  // Bots fill every field they find. Pretend it worked and send nothing.
+  if (clip(form.company)) return { ok: true };
+
+  const name = clip(form.name, 120);
+  const business = clip(form.business, 160);
+  const email = clip(form.email, 200);
+  const phone = clip(form.phone, 40);
+  const interest = clip(form.interest, 80);
+  const message = clip(form.message, 5000);
+
+  if (!name || !/^\S+@\S+\.\S+$/.test(email) || phone.replace(/\D/g, "").length < 10 || !message) {
+    return { ok: false, invalid: true, message: "Please double-check your name, email, and phone number." };
   }
 
-  const interestLabel: Record<string, string> = {
-    spotlights: "The Spotlights (direct mail)",
-    website: "Website Design",
-    both: "Both",
-  };
-
   try {
-    await resend.emails.send({
+    // Created per call: the SDK throws on a missing key, and that should come
+    // back as a normal failure rather than crash the module on import.
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error } = await resend.emails.send({
       from: "STC Marketing <contact@stcmarketingco.com>",
       to: "stcmarketingco@gmail.com",
       replyTo: email,
@@ -40,20 +46,17 @@ export async function submitContact(
         `Name: ${name}`,
         `Business: ${business || "—"}`,
         `Email: ${email}`,
-        `Phone: ${phone || "—"}`,
-        `Interested in: ${interestLabel[interest] ?? interest}`,
+        `Phone: ${phone}`,
+        `Interested in: ${interest || "—"}`,
         ``,
         `Message:`,
         message,
       ].join("\n"),
     });
-
-    return { status: "success" };
+    if (error) throw error;
+    return { ok: true };
   } catch (err) {
-    console.error("Resend error:", err);
-    return {
-      status: "error",
-      message: "Something went wrong sending your message. Please try emailing us directly at stcmarketingco@gmail.com.",
-    };
+    console.error("Contact email failed:", err);
+    return { ok: false, invalid: false, message: "We couldn't send your message just now." };
   }
 }

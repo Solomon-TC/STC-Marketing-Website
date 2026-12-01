@@ -1,126 +1,292 @@
 "use client";
 
-import { useActionState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { submitContact, type FormState } from "./actions";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { submitContact } from "./actions";
+import {
+  BackButton,
+  Field,
+  INPUT,
+  OptionButton,
+  PrimaryButton,
+  StepProgress,
+  SuccessCheck,
+  slide,
+} from "@/components/StepForm";
+import { SITE } from "@/lib/site";
 
-const initial: FormState = { status: "idle" };
+type Step =
+  | { kind: "single"; id: "interest"; title: string; subtitle?: string; options: string[] }
+  | { kind: "message"; id: "message"; title: string; subtitle?: string; placeholder: string }
+  | { kind: "contact"; id: "contact"; title: string; subtitle?: string };
 
-export default function ContactForm() {
-  const [state, action, pending] = useActionState(submitContact, initial);
+const STEPS: Step[] = [
+  {
+    kind: "single",
+    id: "interest",
+    title: "What can we help you with?",
+    options: ["A new website", "My current website", "The Spotlights (direct mail)", "Something else"],
+  },
+  {
+    kind: "message",
+    id: "message",
+    title: "Tell us about your project.",
+    subtitle: "A few sentences is plenty. What you do, what you need, and when you need it.",
+    placeholder: "e.g. We're a roofing company in Denver and want a site that brings in more estimate requests.",
+  },
+  {
+    kind: "contact",
+    id: "contact",
+    title: "Where should we reach you?",
+    subtitle: "We respond within one business day. No spam, ever.",
+  },
+];
 
-  return (
-    <div className="relative rounded-2xl border border-white/10 bg-charcoal p-8 lg:p-10">
-      <AnimatePresence mode="wait">
-        {state.status === "success" ? (
-          <motion.div
-            key="success"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center text-center py-16"
-          >
-            <span className="text-pine-light text-sm uppercase tracking-widest">
-              Message sent
-            </span>
-            <h3 className="font-display mt-3 text-2xl text-paper">
-              Thanks, we&apos;ll be in touch shortly.
-            </h3>
-            <p className="mt-2 text-sm text-mist max-w-sm">
-              A member of the STC Marketing team will reach out within one
-              business day to talk through your project.
-            </p>
-          </motion.div>
-        ) : (
-          <motion.form
-            key="form"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            action={action}
-            className="grid gap-6"
-          >
-            <div className="grid sm:grid-cols-2 gap-6">
-              <Field label="Name" name="name" type="text" required autoComplete="name" />
-              <Field label="Business name" name="business" type="text" autoComplete="organization" />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-6">
-              <Field label="Email" name="email" type="email" required autoComplete="email" />
-              <Field label="Phone" name="phone" type="tel" autoComplete="tel" />
-            </div>
-            <div>
-              <label htmlFor="interest" className="block text-xs uppercase tracking-widest text-mist mb-2">
-                I&apos;m interested in
-              </label>
-              <select
-                id="interest"
-                name="interest"
-                className="w-full rounded-lg border border-white/15 bg-ink px-4 py-3 text-paper focus:border-pine-light focus:outline-none focus:ring-1 focus:ring-pine-light"
-                defaultValue="website"
-              >
-                <option value="website">Website Design</option>
-                <option value="spotlights">The Spotlights (direct mail)</option>
-                <option value="both">Both</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="message" className="block text-xs uppercase tracking-widest text-mist mb-2">
-                Tell us about your project
-              </label>
-              <textarea
-                id="message"
-                name="message"
-                required
-                rows={5}
-                className="w-full rounded-lg border border-white/15 bg-ink px-4 py-3 text-paper placeholder:text-mist/60 focus:border-pine-light focus:outline-none focus:ring-1 focus:ring-pine-light"
-                placeholder="What's your service area, and what does success look like?"
-              />
-            </div>
+type Answers = {
+  interest: string;
+  message: string;
+  name: string;
+  business: string;
+  email: string;
+  phone: string;
+  company: string;
+};
 
-            {state.status === "error" && (
-              <p className="text-sm text-red-400">{state.message}</p>
-            )}
+const EMPTY: Answers = {
+  interest: "",
+  message: "",
+  name: "",
+  business: "",
+  email: "",
+  phone: "",
+  company: "",
+};
 
-            <button
-              type="submit"
-              disabled={pending}
-              className="cursor-pointer inline-flex items-center justify-center rounded-full bg-pine-light px-8 py-3.5 text-sm uppercase tracking-wide text-ink transition-all duration-300 hover:scale-[1.02] hover:bg-pine disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100"
-            >
-              {pending ? "Sending…" : "Send Message"}
-            </button>
-          </motion.form>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+type Errors = Partial<Record<"name" | "email" | "phone", string>>;
+
+function validate(a: Answers): Errors {
+  const errors: Errors = {};
+  if (!a.name.trim()) errors.name = "Please enter your name.";
+  if (!/^\S+@\S+\.\S+$/.test(a.email.trim())) errors.email = "Please enter a valid email address.";
+  if (a.phone.replace(/\D/g, "").length < 10) errors.phone = "Please enter a phone number we can call.";
+  return errors;
 }
 
-function Field({
-  label,
-  name,
-  type,
-  required,
-  autoComplete,
-}: {
-  label: string;
-  name: string;
-  type: string;
-  required?: boolean;
-  autoComplete?: string;
-}) {
+export default function ContactForm() {
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [answers, setAnswers] = useState<Answers>(EMPTY);
+  const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [outcome, setOutcome] = useState<"sent" | "failed" | null>(null);
+
+  const topRef = useRef<HTMLDivElement>(null);
+  const interacted = useRef(false);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    };
+  }, []);
+
+  // Move focus into each new step so keyboard and screen-reader users land in
+  // the right place: the input on write-in steps, the heading everywhere else.
+  // Skipped on first load so the page doesn't jump.
+  const focusOnMount = useCallback((el: HTMLElement | null) => {
+    if (el && interacted.current) el.focus({ preventScroll: true });
+  }, []);
+
+  const step = STEPS[index];
+  const done = outcome !== null;
+  const progress = done ? 100 : Math.round(((index + 1) / (STEPS.length + 1)) * 100);
+
+  function goTo(next: number) {
+    interacted.current = true;
+    setDirection(next > index ? 1 : -1);
+    setIndex(next);
+    const top = topRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 80) topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function chooseSingle(value: string) {
+    interacted.current = true;
+    setAnswers((a) => ({ ...a, interest: value }));
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    // A short pause lets the selection register visually before moving on.
+    advanceTimer.current = setTimeout(() => goTo(index + 1), 280);
+  }
+
+  function updateField(field: keyof Answers, value: string) {
+    setAnswers((a) => ({ ...a, [field]: value }));
+    if (field in errors) setErrors((e) => ({ ...e, [field]: undefined }));
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const found = validate(answers);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+
+    setSubmitting(true);
+    const result = await submitContact(answers).catch(
+      (): { ok: false; invalid: false; message: string } => ({
+        ok: false,
+        invalid: false,
+        message: "Network error",
+      })
+    );
+    setSubmitting(false);
+
+    if (!result.ok && result.invalid) {
+      setErrors({ email: result.message });
+      return;
+    }
+
+    interacted.current = true;
+    setDirection(1);
+    setOutcome(result.ok ? "sent" : "failed");
+  }
+
+  const firstName = answers.name.trim().split(/\s+/)[0] || "there";
+
   return (
-    <div>
-      <label htmlFor={name} className="block text-xs uppercase tracking-widest text-mist mb-2">
-        {label}
-        {required ? " *" : ""}
-      </label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        required={required}
-        autoComplete={autoComplete}
-        className="w-full rounded-lg border border-white/15 bg-ink px-4 py-3 text-paper placeholder:text-mist/60 focus:border-pine-light focus:outline-none focus:ring-1 focus:ring-pine-light"
-      />
+    <div ref={topRef} className="scroll-mt-28 rounded-3xl border border-white/10 bg-charcoal p-6 shadow-2xl shadow-black/40 sm:p-10">
+      <StepProgress label={done ? "All set" : `Step ${index + 1} of ${STEPS.length}`} progress={progress} />
+
+      <div className="relative mt-8 min-h-[320px]">
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          {done ? (
+            <motion.div
+              key="done"
+              custom={direction}
+              variants={slide}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              className="flex min-h-[320px] flex-col items-center justify-center text-center"
+            >
+              {outcome === "failed" ? (
+                <>
+                  <h3 ref={focusOnMount} tabIndex={-1} className="font-display text-3xl text-paper outline-none">
+                    Almost there.
+                  </h3>
+                  <p className="mt-4 max-w-md leading-relaxed text-fog">
+                    We couldn&apos;t send your message just now. Please email{" "}
+                    <a href={`mailto:${SITE.email}`} className="text-pine-light underline underline-offset-2">
+                      {SITE.email}
+                    </a>{" "}
+                    or call{" "}
+                    <a href={`tel:${SITE.phoneRaw}`} className="text-pine-light underline underline-offset-2">
+                      {SITE.phone}
+                    </a>{" "}
+                    and we&apos;ll take it from there.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <SuccessCheck />
+                  <h3 ref={focusOnMount} tabIndex={-1} className="font-display mt-6 text-3xl text-paper outline-none">
+                    Thanks, {firstName}.
+                  </h3>
+                  <p className="mt-4 max-w-md leading-relaxed text-fog">
+                    We&apos;ve got your message and will reply to {answers.email} within one business day.
+                  </p>
+                </>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div
+              key={step.id}
+              custom={direction}
+              variants={slide}
+              initial="enter"
+              animate="center"
+              exit="exit"
+            >
+              <h3
+                ref={step.kind === "message" ? undefined : focusOnMount}
+                tabIndex={-1}
+                className="font-display text-balance text-2xl text-paper outline-none sm:text-3xl"
+              >
+                {step.title}
+              </h3>
+              {step.subtitle && <p className="mt-2 text-fog">{step.subtitle}</p>}
+
+              {step.kind === "single" && (
+                <div role="radiogroup" aria-label={step.title} className="mt-7 grid gap-3 sm:grid-cols-2">
+                  {step.options.map((opt) => (
+                    <OptionButton key={opt} selected={answers.interest === opt} onClick={() => chooseSingle(opt)}>
+                      {opt}
+                    </OptionButton>
+                  ))}
+                </div>
+              )}
+
+              {step.kind === "message" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (answers.message.trim()) goTo(index + 1);
+                  }}
+                  className="mt-7"
+                >
+                  <label htmlFor="cf-message" className="sr-only">
+                    {step.title}
+                  </label>
+                  <textarea
+                    id="cf-message"
+                    ref={focusOnMount}
+                    rows={5}
+                    value={answers.message}
+                    onChange={(e) => updateField("message", e.target.value)}
+                    placeholder={step.placeholder}
+                    className={`${INPUT} resize-y`}
+                  />
+                  <div className="mt-8 flex justify-end">
+                    <PrimaryButton type="submit" disabled={!answers.message.trim()}>
+                      Continue
+                    </PrimaryButton>
+                  </div>
+                </form>
+              )}
+
+              {step.kind === "contact" && (
+                <form onSubmit={send} noValidate className="mt-7 grid gap-5">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field id="cf-name" label="Your name" autoComplete="name" value={answers.name} error={errors.name} onChange={(v) => updateField("name", v)} />
+                    <Field id="cf-business" label="Business name" autoComplete="organization" optional value={answers.business} onChange={(v) => updateField("business", v)} />
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field id="cf-email" label="Email" type="email" autoComplete="email" value={answers.email} error={errors.email} onChange={(v) => updateField("email", v)} />
+                    <Field id="cf-phone" label="Phone" type="tel" autoComplete="tel" value={answers.phone} error={errors.phone} onChange={(v) => updateField("phone", v)} />
+                  </div>
+
+                  {/* Honeypot: hidden from people, irresistible to bots. */}
+                  <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                    <label htmlFor="cf-company">Company</label>
+                    <input
+                      id="cf-company"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={answers.company}
+                      onChange={(e) => updateField("company", e.target.value)}
+                    />
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-end">
+                    <PrimaryButton type="submit" disabled={submitting}>
+                      {submitting ? "Sending…" : "Send message"}
+                    </PrimaryButton>
+                  </div>
+                </form>
+              )}
+
+              {index > 0 && <BackButton onClick={() => goTo(index - 1)} disabled={submitting} />}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
