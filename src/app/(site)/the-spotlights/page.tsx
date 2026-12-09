@@ -102,7 +102,7 @@ export default function SpotlightsPage() {
           <Reveal>
             <span className="text-xs uppercase tracking-widest text-pine-light">Now serving</span>
             <p className="font-display mt-2 text-2xl text-paper">
-              The Newberg Spotlight is live — see the July 2026 card.
+              The Newberg Spotlight is live — see the November 2026 card.
             </p>
           </Reveal>
           <Reveal delay={0.1}>
@@ -145,24 +145,24 @@ export default function SpotlightsPage() {
             <div className="space-y-4">
               <div className="relative w-full rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-black/60">
                 <Image
-                  src="/images/spotlight-july-front.png"
-                  alt="The Newberg Spotlight - July 2026 front"
-                  width={900}
-                  height={600}
+                  src="/images/spotlight-november-front.webp"
+                  alt="The Newberg Spotlight - November 2026 front"
+                  width={2000}
+                  height={1500}
                   className="w-full h-auto"
                 />
               </div>
               <div className="relative w-full rounded-2xl border border-white/10 overflow-hidden shadow-xl shadow-black/40">
                 <Image
-                  src="/images/spotlight-july-back.png"
-                  alt="The Newberg Spotlight - July 2026 back"
-                  width={900}
-                  height={600}
+                  src="/images/spotlight-november-back.webp"
+                  alt="The Newberg Spotlight - November 2026 back"
+                  width={2000}
+                  height={1500}
                   className="w-full h-auto"
                 />
               </div>
               <p className="text-center text-xs uppercase tracking-widest text-mist">
-                The Newberg Spotlight · July 2026
+                The Newberg Spotlight · November 2026
               </p>
             </div>
           </Reveal>
