@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Alfa_Slab_One, Montserrat } from "next/font/google";
+import FiveStars from "../FiveStars";
 
 /**
  * Link page for Level Up Cycle and Fitness, printed on their Newberg Spotlight
@@ -88,6 +89,7 @@ export default function LevelUpPage() {
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-12 sm:pt-16">
         <header className="rise-in text-center">
+          <FiveStars starColor={ORANGE} className="mb-7 border-[#ff3fb4]/35 bg-[#ff3fb4]/10 text-[#ffc2e6]" />
           <Image
             src="/images/levelup/logo.webp"
             alt="Level Up Cycle and Fitness logo"

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Oswald } from "next/font/google";
+import FiveStars from "../FiveStars";
 
 /**
  * Landing page for CJ Equipment Rentals, printed on their Newberg Spotlight
@@ -109,6 +110,11 @@ export default function CjEquipmentPage() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-black/20 via-black/30 to-black/70" />
 
         <div className="mx-auto max-w-xl px-5 pb-10 pt-12 text-center sm:pt-16">
+          <FiveStars
+            starColor={ORANGE}
+            className="rise-in mb-7 border-white/20 bg-black/50 text-white backdrop-blur-sm"
+            style={heading}
+          />
           <Image
             src="/images/cjequipment/logo.webp"
             alt="CJ Equipment Rentals"
