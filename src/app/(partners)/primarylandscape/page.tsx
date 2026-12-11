@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Lexend, Marcellus } from "next/font/google";
+import { Marcellus } from "next/font/google";
+import localFont from "next/font/local";
 import FiveStars from "../FiveStars";
 
 /**
@@ -10,7 +11,15 @@ import FiveStars from "../FiveStars";
  */
 
 const serif = Marcellus({ subsets: ["latin"], weight: "400", variable: "--font-pl-serif" });
-const sans = Lexend({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-pl-sans" });
+// Lexend is self-hosted: loading it through next/font/google broke the Vercel
+// build ("next/font/google queries have exactly one entry"). This is the same
+// Google Fonts file (variable, latin subset), so it covers weights 400–700.
+const sans = localFont({
+  src: "./lexend-latin.woff2",
+  weight: "400 700",
+  display: "swap",
+  variable: "--font-pl-sans",
+});
 
 export const metadata: Metadata = {
   title: { absolute: "Primary Landscape Services | Landscaping in Newberg, OR" },
