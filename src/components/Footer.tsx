@@ -36,7 +36,7 @@ export default function Footer() {
             </li>
             <li>
               <Link href="/website-design#work" className="hover:text-pine-light transition-colors">
-                Our work
+                Portfolio
               </Link>
             </li>
             <li>

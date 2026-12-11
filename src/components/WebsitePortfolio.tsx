@@ -47,7 +47,7 @@ export default function WebsitePortfolio({
                 href="/website-design#work"
                 className="group inline-flex items-center gap-2 text-sm uppercase tracking-wide text-pine-light transition-colors duration-300 hover:text-paper"
               >
-                All our work
+                View full portfolio
                 <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">
                   &rarr;
                 </span>

@@ -136,7 +136,7 @@ export default function Hero() {
             href="#work"
             className="inline-flex items-center rounded-full border border-white/15 px-8 py-4 text-sm uppercase tracking-wide text-paper transition-colors duration-300 hover:border-pine-light hover:text-pine-light"
           >
-            See our work
+            See our portfolio
           </a>
         </motion.div>
 

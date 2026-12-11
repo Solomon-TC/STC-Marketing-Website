@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 const NAV_LINKS = [
   { href: "/website-design", label: "Websites" },
-  { href: "/website-design#work", label: "Work" },
+  { href: "/website-design#work", label: "Portfolio" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
